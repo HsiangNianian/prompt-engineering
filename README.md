@@ -51,7 +51,9 @@ uv run prompt-engineering render \
   --task "Explain why a DAG cannot contain a directed cycle."
 ```
 
-Rendering is offline. To make an API call, copy the example configuration and add a real key:
+Rendering is offline. To make a live API call, copy the example configuration and add a real key.
+If the model is served through a Responses API-compatible gateway, also set `OPENAI_BASEURL` in
+`.env`; otherwise leave it blank to retain the OpenAI SDK default endpoint.
 
 ```bash
 cp .env.example .env
@@ -82,9 +84,12 @@ file in the current directory.
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` | For `run` only | None | Authenticates OpenAI API requests |
 | `OPENAI_MODEL` | No | `gpt-5.6` | Model sent to `client.responses.create` |
+| `OPENAI_BASEURL` | No | None | Overrides the OpenAI client base URL for a compatible endpoint |
 
 `.env` is ignored by Git. Never commit credentials. Process environment variables take precedence
-over values in the file.
+over values in the file. Blank `OPENAI_BASEURL` values are normalized to unset. When a custom URL
+is provided, `OpenAIResponsesProvider` passes it directly to the SDK as `base_url`; the endpoint
+must implement the OpenAI Responses API.
 
 ## How it works
 

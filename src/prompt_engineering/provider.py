@@ -20,7 +20,10 @@ class OpenAIResponsesProvider:
 
     def __init__(self, settings: Settings, client: OpenAI | None = None) -> None:
         self._settings = settings
-        self._client = client or OpenAI(api_key=settings.require_api_key())
+        self._client = client or OpenAI(
+            api_key=settings.require_api_key(),
+            base_url=settings.openai_baseurl,
+        )
 
     def generate(self, prompt: RenderedPrompt) -> ModelOutput:
         response = self._client.responses.create(
