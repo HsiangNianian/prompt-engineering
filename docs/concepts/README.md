@@ -1,8 +1,13 @@
 # Concepts and boundaries
 
 Prompt engineering studies how instruction wording changes model behavior while the surrounding
-conditions stay controlled. This repository treats a prompt as a testable artifact rather than a
+conditions stay controlled.
+
+This research and learning repository treats a prompt as a testable artifact rather than a
 collection of preferred phrases.
+
+The implementation is an executable reference prototype. Its small domain model makes experiment
+assumptions inspectable; it is not a claim that prompt evaluation is solved.
 
 ## Core terms
 
@@ -15,10 +20,11 @@ collection of preferred phrases.
 
 ## Controlled comparison
 
-A useful prompt comparison changes one instruction strategy at a time. Model, task, context,
-tools, sampling policy, and evaluator should otherwise remain fixed and be recorded. If those
-conditions change, results should be treated as a new experiment rather than appended to the old
-one.
+A useful prompt comparison changes one instruction strategy at a time. Model, task, context, tools,
+sampling policy, and evaluator should otherwise remain fixed and be recorded.
+
+If those conditions change, results should be treated as a new experiment rather than appended to
+the old one.
 
 ## Neighboring engineering layers
 

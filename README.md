@@ -1,43 +1,60 @@
 # Prompt Engineering
 
-Reproducible experiments for comparing prompt variants while task, context, model, and runtime
-conditions stay fixed.
+Executable prompt-engineering research for learning, controlled experiments, and agent development.
 
-This repository is one layer in a broader agent-engineering stack. Its job is narrow: represent
-instruction strategies as data, render them deterministically, run controlled comparisons through
-the OpenAI Responses API, and keep evaluation claims inspectable.
+This repository studies how instruction wording changes model behavior while task, context, model,
+and runtime conditions stay fixed. It treats prompts as testable artifacts, not bags of preferred
+phrases.
 
 ## Status
 
-Early alpha. The repository contains a working typed experiment model, two example variants, an
-offline renderer, an online comparison CLI, a provider boundary, tests, and a transparent keyword
-coverage evaluator. It does not yet provide durable run storage, statistical comparison, or a
-general-purpose benchmark.
+Early alpha. The code is an executable research and reference prototype: small enough to inspect,
+real enough to run, and explicit about weak evidence. It is not presented as a mature experiment
+platform or production evaluation service.
 
-## Scope
+Today it provides typed experiment models, two prompt variants, offline rendering, an OpenAI
+Responses API adapter, a comparison CLI, tests, and a transparent keyword-coverage evaluator.
 
-This project owns:
+It does not yet persist runs, estimate uncertainty, compare regressions, or provide a
+general-purpose benchmark. The checked-in code defines the current claim boundary.
 
-- named and reviewable prompt variants;
-- deterministic rendering from case variables;
-- controlled same-input comparisons;
-- provider-neutral experiment records;
-- small evaluators whose limitations are explicit;
-- reproducible commands and fixtures.
+## Who this is for
 
-It does not own:
+- **Agent newcomers** who want a runnable path from prompt text to a controlled comparison.
+- **Agent developers** who need inspectable reference code for prompt artifacts and provider calls.
+- **Frontier researchers** who want a small testbed for hypotheses about instruction behavior.
 
-- retrieval, memory, context compression, or token allocation — **context engineering**;
-- tools, permissions, sandboxes, retries, or audit systems — **harness engineering**;
-- iterative observe/act/verify/stop behavior — **loop engineering**;
-- multi-agent routing, shared state, or handoffs — **graph engineering**;
-- runtime creation, pruning, or rewiring of roles — **emergence engineering**;
-- translation of human goals, constraints, authority, and evidence into executable contracts —
-  **intent engineering**.
+You should be comfortable reading Python and questioning evaluation claims. If you need a hosted
+prompt platform, production observability, or a complete agent framework, this repository is not
+that product.
 
-Those layers may consume prompt artifacts, but changing them during a prompt comparison would
-confound the experiment. See [Concepts and boundaries](docs/concepts/README.md) for the shared
-vocabulary.
+## Choose a path
+
+### Learn
+
+Start by listing and rendering the built-in variants. Read the resulting `instructions` and `input`
+as separate artifacts, then inspect why the keyword evaluator is only a smoke signal.
+
+Continue with [Concepts and boundaries](docs/concepts/README.md) to learn `variant`, `case`,
+`experiment`, `rendered prompt`, and `evaluation` without mixing prompt work with neighboring agent
+layers.
+
+### Build
+
+Use the Pydantic models, `PromptProvider` protocol, and `ExperimentRunner` as reference parts for a
+larger tool. The seams are intentionally visible so you can replace the provider or evaluator.
+
+Treat this code as a reference prototype, not a compatibility promise. Pin the version, retain your
+own result schema, and add the operational controls required by your application.
+
+### Research
+
+State a falsifiable hypothesis, change one instruction strategy, and keep the case, model, context,
+tools, sampling policy, and evaluator fixed. A new control condition means a new experiment.
+
+Use the built-in comparison as a starting specimen. Extend it only when the new metric records its
+assumptions and limitations. The [roadmap](docs/roadmap/README.md) lists the missing evidence
+infrastructure.
 
 ## Quick start
 
@@ -52,8 +69,7 @@ uv run prompt-engineering render \
 ```
 
 Rendering is offline. To make a live API call, copy the example configuration and add a real key.
-If the model is served through a Responses API-compatible gateway, also set `OPENAI_BASEURL` in
-`.env`; otherwise leave it blank to retain the OpenAI SDK default endpoint.
+Set `OPENAI_BASEURL` only when using a Responses API-compatible gateway.
 
 ```bash
 cp .env.example .env
@@ -63,8 +79,8 @@ uv run prompt-engineering run \
   --expected "directed"
 ```
 
-The `run` command compares both built-in variants by default. Repeat `--variant` to select a subset,
-and add `--json` for serializable results:
+`run` compares both built-in variants by default. Repeat `--variant` to select a subset, and add
+`--json` for serializable results.
 
 ```bash
 uv run prompt-engineering run \
@@ -77,42 +93,62 @@ uv run prompt-engineering run \
 
 ## Configuration
 
-Configuration is loaded by `pydantic-settings` from environment variables and an optional `.env`
-file in the current directory.
+`pydantic-settings` loads process environment variables and an optional `.env` file in the current
+directory.
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` | For `run` only | None | Authenticates OpenAI API requests |
 | `OPENAI_MODEL` | No | `gpt-5.6` | Model sent to `client.responses.create` |
-| `OPENAI_BASEURL` | No | None | Overrides the OpenAI client base URL for a compatible endpoint |
+| `OPENAI_BASEURL` | No | None | Overrides the SDK base URL for a compatible endpoint |
 
-`.env` is ignored by Git. Never commit credentials. Process environment variables take precedence
-over values in the file. Blank `OPENAI_BASEURL` values are normalized to unset. When a custom URL
-is provided, `OpenAIResponsesProvider` passes it directly to the SDK as `base_url`; the endpoint
-must implement the OpenAI Responses API.
+`.env` is ignored by Git. Process variables take precedence. A blank `OPENAI_BASEURL` becomes
+unset; a nonblank value is passed to the OpenAI SDK as `base_url`.
 
-## How it works
+## Experiment model
 
 ```text
 PromptVariant + PromptCase
            │ render
            ▼
      RenderedPrompt
-           │ OpenAI Responses API
+           │ PromptProvider
            ▼
        ModelOutput
-           │ deterministic evaluator
+           │ evaluator
            ▼
     ExperimentResult
 ```
 
-`ExperimentRunner` depends on the small `PromptProvider` protocol. Production use supplies
-`OpenAIResponsesProvider`; tests inject a fake provider. This keeps experiment semantics testable
-without network access or credentials.
+A `PromptVariant` is a named instruction strategy and input template. A `PromptCase` supplies the
+same variables and expected terms to every selected variant.
 
-The built-in experiment compares a `baseline` instruction with an `evidence-first` instruction.
-Both receive the same task. Expected-term coverage is deliberately only a smoke metric: a response
-can mention every term and still be wrong.
+`ExperimentRunner` executes every variant against every case. Production use supplies
+`OpenAIResponsesProvider`; tests inject a fake provider and make no network requests.
+
+The provider calls `client.responses.create`. Each result retains the rendered prompt, model text,
+response ID, available token counts, keyword coverage, and elapsed time.
+
+The built-in `baseline` and `evidence-first` variants receive the same task. Keyword coverage can
+show missing terms, but it cannot establish correctness, reasoning quality, clarity, or safety.
+
+## Scope and boundaries
+
+This repository owns named prompt variants, deterministic rendering, controlled same-input
+comparisons, provider-neutral result records, inspectable evaluators, and reproducible fixtures.
+
+| Layer | Question it owns | Boundary here |
+| --- | --- | --- |
+| Prompt | How does instruction expression affect behavior? | This repository |
+| Context | What is selected, ordered, remembered, or omitted? | Retrieval and memory |
+| Harness | What tools, permissions, isolation, and recovery exist? | Runtime governance |
+| Loop | How does one agent observe, act, verify, and stop? | Iterative control flow |
+| Graph | How do multiple loops coordinate and exchange state? | Multi-agent topology |
+| Emergence | How may roles and topology adapt at runtime? | Bounded self-organization |
+| Intent | How are goals, constraints, authority, and evidence compiled? | Goal contracts |
+
+These layers may consume prompt artifacts. Changing them during a prompt comparison would confound
+the experiment, so they remain explicit non-goals here.
 
 ## Python API
 
@@ -130,6 +166,22 @@ for result in runner.run(experiment):
     print(result.prompt.variant_name, result.evaluation.coverage)
 ```
 
+## Open research questions
+
+These questions are deliberately specific to prompt interventions. They are research directions,
+not capabilities claimed by the current prototype.
+
+1. **Transfer:** When does a prompt variant's effect survive a change of model, language, or task
+   family while the other controls remain fixed?
+2. **Minimal intervention:** How can instruction edits be represented semantically, so an observed
+   effect can be attributed to more than a noisy text diff?
+3. **Evaluation validity:** Which evaluator contracts separate genuine instruction following from
+   verbosity, style matching, and keyword gaming?
+4. **Stability:** How many repeated trials are needed before a prompt effect is distinguishable from
+   sampling variance or provider drift?
+5. **Composition:** When two useful instruction strategies are combined, which effects reinforce,
+   cancel, or create a new failure mode?
+
 ## Development
 
 ```bash
@@ -137,6 +189,7 @@ uv sync
 uv run ruff format --check .
 uv run ruff check .
 uv run pytest
+uv build
 ```
 
 Use `uv run ruff format .` before submitting changes. Tests do not contact OpenAI.
@@ -146,8 +199,8 @@ Use `uv run ruff format .` before submitting changes. Tests do not contact OpenA
 ```text
 .
 ├── docs/
-│   ├── concepts/README.md        # Definitions and neighboring-layer boundaries
-│   └── roadmap/README.md         # Milestone-oriented implementation plan
+│   ├── concepts/README.md        # Vocabulary and neighboring-layer boundaries
+│   └── roadmap/README.md         # Evidence-oriented research roadmap
 ├── examples/
 │   ├── README.md
 │   └── render_variants.py        # Credential-free rendering example
@@ -170,16 +223,12 @@ Use `uv run ruff format .` before submitting changes. Tests do not contact OpenA
 
 ## Roadmap
 
-The planned sequence is:
+The next steps are durable run manifests, versioned evaluator contracts, baseline regression
+reports, and stable exports for sibling agent-engineering layers.
 
-1. Persist reproducible run manifests and results.
-2. Add schema, exact-match, and calibrated rubric evaluators.
-3. Add baseline regression thresholds for quality, cost, and latency.
-4. Define stable export contracts for sibling agent-engineering layers.
-
-See the [detailed roadmap](docs/roadmap/README.md) for acceptance-oriented tasks. The directory
-placeholders are intentional: they reserve stable homes for concepts, specifications, examples,
-and evaluations without claiming those capabilities already exist.
+See the [detailed roadmap](docs/roadmap/README.md). Its unchecked items are missing capabilities,
+not implied features. Directory placeholders reserve future research surfaces without claiming
+their implementation.
 
 ## License
 

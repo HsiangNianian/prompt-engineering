@@ -1,7 +1,8 @@
 # Roadmap
 
-The roadmap is intentionally evidence-led. A milestone is complete only when its experiment data,
-evaluation method, and limitations can be inspected.
+This roadmap grows an executable research and reference prototype, not a hosted product. A
+milestone is complete only when its experiment data, evaluation method, and limitations can be
+inspected.
 
 ## M0: Reproducible prompt comparisons
 
